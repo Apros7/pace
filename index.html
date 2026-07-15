@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Pace Converter</title>
+<style>
+  :root {
+    --bg: #0b0d12;
+    --card: #141824;
+    --card-2: #1b2130;
+    --line: #262e40;
+    --text: #eef2f9;
+    --muted: #8a94a8;
+    --accent: #ff5a3c;
+    --accent-soft: #ff5a3c22;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    background: radial-gradient(1200px 600px at 50% -10%, #1a2033 0%, var(--bg) 55%);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 48px 20px 80px;
+  }
+  header { text-align: center; margin-bottom: 36px; }
+  h1 {
+    font-size: 34px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  h1 span { color: var(--accent); }
+  header p { color: var(--muted); margin-top: 8px; font-size: 15px; }
+
+  .card {
+    width: 100%;
+    max-width: 460px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: 10px;
+    box-shadow: 0 24px 60px -20px #000a;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 18px;
+    border-radius: 14px;
+    transition: background 0.15s;
+  }
+  .row + .row { margin-top: 4px; }
+  .row:focus-within { background: var(--card-2); }
+  .row .label {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+  .row .label b { font-size: 15px; font-weight: 600; }
+  .row .label small { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .row .icon {
+    width: 42px; height: 42px;
+    flex-shrink: 0;
+    display: grid; place-items: center;
+    border-radius: 11px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 19px;
+  }
+  input {
+    width: 118px;
+    text-align: right;
+    background: var(--card-2);
+    border: 1px solid var(--line);
+    color: var(--text);
+    font-size: 20px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    padding: 10px 12px;
+    border-radius: 11px;
+    outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+  input::placeholder { color: var(--muted); font-weight: 500; }
+
+  .presets { margin-top: 26px; width: 100%; max-width: 460px; }
+  .presets .title { color: var(--muted); font-size: 13px; margin-bottom: 10px; padding-left: 4px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    background: var(--card);
+    border: 1px solid var(--line);
+    color: var(--text);
+    padding: 8px 14px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .chip:hover { border-color: var(--accent); color: var(--accent); }
+
+  footer { color: var(--muted); font-size: 12px; margin-top: 40px; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Pace <span>Converter</span></h1>
+    <p>Skriv i et felt — resten opdaterer sig selv.</p>
+  </header>
+
+  <div class="card">
+    <div class="row">
+      <div class="icon">&#9889;</div>
+      <div class="label"><b>Kilometer i timen</b><small>km/t</small></div>
+      <input id="kmh" type="text" inputmode="decimal" placeholder="0" data-kind="speed" data-unit="kmh" />
+    </div>
+    <div class="row">
+      <div class="icon">&#9889;</div>
+      <div class="label"><b>Miles i timen</b><small>mph</small></div>
+      <input id="mph" type="text" inputmode="decimal" placeholder="0" data-kind="speed" data-unit="mph" />
+    </div>
+    <div class="row">
+      <div class="icon">&#9201;</div>
+      <div class="label"><b>Minutter pr. kilometer</b><small>min/km</small></div>
+      <input id="minkm" type="text" inputmode="text" placeholder="0:00" data-kind="pace" data-unit="minkm" />
+    </div>
+    <div class="row">
+      <div class="icon">&#9201;</div>
+      <div class="label"><b>Minutter pr. mile</b><small>min/mile</small></div>
+      <input id="minmi" type="text" inputmode="text" placeholder="0:00" data-kind="pace" data-unit="minmi" />
+    </div>
+  </div>
+
+  <div class="presets">
+    <div class="title">Hurtige eksempler</div>
+    <div class="chips" id="chips"></div>
+  </div>
+
+  <footer>Bygget fordi alle de andre sider er forfærdelige.</footer>
+
+<script>
+  const MI_PER_KM = 0.621371192; // miles per kilometer
+
+  // Everything is stored internally as speed in km/h.
+  function fmtSpeed(v) {
+    if (!isFinite(v) || v <= 0) return "";
+    return (Math.round(v * 100) / 100).toString();
+  }
+  function fmtPace(minPerUnit) {
+    if (!isFinite(minPerUnit) || minPerUnit <= 0) return "";
+    const totalSec = Math.round(minPerUnit * 60);
+    const m = Math.floor(totalSec / 60);
+    const s = totalSec % 60;
+    return m + ":" + String(s).padStart(2, "0");
+  }
+  function parsePace(str) {
+    str = str.trim();
+    if (!str) return NaN;
+    if (str.includes(":")) {
+      const [m, s] = str.split(":");
+      const mins = parseFloat(m) || 0;
+      const secs = parseFloat(s) || 0;
+      return mins + secs / 60; // minutes
+    }
+    return parseFloat(str.replace(",", ".")); // treat plain number as minutes
+  }
+  function parseNum(str) {
+    return parseFloat(str.replace(",", "."));
+  }
+
+  const inputs = Array.from(document.querySelectorAll("input"));
+
+  // Convert a single input's value into internal km/h speed.
+  function toKmh(el) {
+    const raw = el.value;
+    const kind = el.dataset.kind;
+    const unit = el.dataset.unit;
+    if (kind === "speed") {
+      const v = parseNum(raw);
+      if (!isFinite(v) || v <= 0) return NaN;
+      return unit === "kmh" ? v : v / MI_PER_KM;
+    } else {
+      const minPer = parsePace(raw);
+      if (!isFinite(minPer) || minPer <= 0) return NaN;
+      // min per km -> km/h = 60/minPer ; min per mile -> convert to per km first
+      if (unit === "minkm") return 60 / minPer;
+      const minPerKm = minPer * MI_PER_KM; // min/mile * (km per mile)^-1... careful
+      // min/mile -> min/km: 1 mile = 1/MI_PER_KM km, so min/km = minPerMile * MI_PER_KM
+      return 60 / minPerKm;
+    }
+  }
+
+  function renderFrom(kmh, sourceEl) {
+    inputs.forEach((el) => {
+      if (el === sourceEl) return;
+      if (!isFinite(kmh) || kmh <= 0) { el.value = ""; return; }
+      const kind = el.dataset.kind;
+      const unit = el.dataset.unit;
+      if (kind === "speed") {
+        el.value = unit === "kmh" ? fmtSpeed(kmh) : fmtSpeed(kmh * MI_PER_KM);
+      } else {
+        const minPerKm = 60 / kmh;
+        el.value = unit === "minkm" ? fmtPace(minPerKm) : fmtPace(minPerKm / MI_PER_KM);
+      }
+    });
+  }
+
+  inputs.forEach((el) => {
+    el.addEventListener("input", () => {
+      const kmh = toKmh(el);
+      renderFrom(kmh, el);
+    });
+  });
+
+  // Quick example chips (as mph, since that was the original question)
+  const examples = [3, 4, 5, 6, 8, 10, 12];
+  const chipsEl = document.getElementById("chips");
+  examples.forEach((mph) => {
+    const c = document.createElement("button");
+    c.className = "chip";
+    c.textContent = mph + " mph";
+    c.onclick = () => {
+      const el = document.getElementById("mph");
+      el.value = mph;
+      renderFrom(el.value ? mph / MI_PER_KM : NaN, el);
+      el.focus();
+    };
+    chipsEl.appendChild(c);
+  });
+
+  // Prefill with the classic question: 4 mph
+  (function () {
+    const el = document.getElementById("mph");
+    el.value = "4";
+    renderFrom(4 / MI_PER_KM, el);
+  })();
+</script>
+</body>
+</html>
